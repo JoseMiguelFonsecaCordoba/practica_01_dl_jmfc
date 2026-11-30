@@ -36,6 +36,11 @@ mlflow.db
 mlflow.db-*
 mlflow-data/
 
+# Transformer lab model and Hugging Face caches
+transformer_lab/model-cache/
+transformer_lab/**/__pycache__/
+transformer_lab/**/*.pyc
+
 # DVC cache and generated metadata
 .dvc/cache/
 .dvc/tmp/

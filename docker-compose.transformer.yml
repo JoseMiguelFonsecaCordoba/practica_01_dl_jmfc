@@ -1,0 +1,48 @@
+services:
+  vllm:
+    image: ${VLLM_IMAGE:-vllm/vllm-openai:v0.34.0}
+    ipc: host
+    environment:
+      HF_HOME: /root/.cache/huggingface
+      HF_HUB_ENABLE_HF_TRANSFER: "0"
+    volumes:
+      - ./transformer_lab/model-cache:/root/.cache/huggingface
+    ports:
+      - "8000:8000"
+    command:
+      - --model
+      - ${MODEL_ID:-Qwen/Qwen2.5-0.5B-Instruct}
+      - --dtype
+      - half
+      - --max-model-len
+      - "1024"
+      - --max-num-seqs
+      - "1"
+      - --gpu-memory-utilization
+      - "0.75"
+      - --enforce-eager
+      - --host
+      - 0.0.0.0
+      - --port
+      - "8000"
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+
+  transformer-api:
+    build:
+      context: .
+      dockerfile: Dockerfile.transformer-api
+    environment:
+      VLLM_BASE_URL: http://vllm:8000
+      MODEL_ID: ${MODEL_ID:-Qwen/Qwen2.5-0.5B-Instruct}
+    ports:
+      - "8080:8080"
+    depends_on:
+      - vllm
+    volumes:
+      - ./transformer_lab/gui:/workspace/transformer_lab/gui:ro
