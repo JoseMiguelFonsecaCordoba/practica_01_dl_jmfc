@@ -14,6 +14,15 @@ from pydantic import BaseModel, Field
 VLLM_BASE_URL = os.getenv("VLLM_BASE_URL", "http://localhost:8000").rstrip("/")
 MODEL_ID = os.getenv("MODEL_ID", "Qwen/Qwen2.5-0.5B-Instruct")
 STATIC_DIR = Path(__file__).resolve().parents[1] / "gui"
+SYSTEM_PROMPT = (
+    "Eres un tutor de inteligencia artificial y aprendizaje profundo. "
+    "Responde siempre en español, de forma clara y precisa. "
+    "En esta aplicación, Transformer se refiere a la arquitectura de redes "
+    "neuronales para lenguaje, no a transformadores eléctricos. "
+    "Al explicar atención, describe Query (Q), Key (K), Value (V) y "
+    "self-attention. Si la pregunta es ambigua, pide una aclaración. "
+    "No inventes conceptos ni afirmes datos que no conozcas."
+)
 
 app = FastAPI(title="Transformer Lab", version="0.1.0")
 
@@ -50,7 +59,14 @@ async def chat(request: ChatRequest) -> dict[str, str]:
 
     payload = {
         "model": MODEL_ID,
-        "messages": [message.model_dump() for message in request.messages],
+        "messages": [
+            {"role": "system", "content": SYSTEM_PROMPT},
+            *[
+                message.model_dump()
+                for message in request.messages
+                if message.role != "system"
+            ],
+        ],
         "max_tokens": request.max_tokens,
         "temperature": request.temperature,
     }

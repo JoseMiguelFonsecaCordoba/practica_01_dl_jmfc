@@ -17,6 +17,8 @@ class FakeResponse:
 
 
 class FakeAsyncClient:
+    last_payload = None
+
     def __init__(self, *args, **kwargs):
         pass
 
@@ -33,6 +35,7 @@ class FakeAsyncClient:
     async def post(self, url, json):
         assert url.endswith("/v1/chat/completions")
         assert json["model"] == api_module.MODEL_ID
+        type(self).last_payload = json
         return FakeResponse()
 
 
@@ -58,6 +61,33 @@ def test_chat_returns_model_response(monkeypatch):
         "content": "Respuesta de prueba",
         "model": api_module.MODEL_ID,
     }
+    assert FakeAsyncClient.last_payload["messages"][0] == {
+        "role": "system",
+        "content": api_module.SYSTEM_PROMPT,
+    }
+
+
+def test_chat_does_not_accept_client_system_prompt(monkeypatch):
+    monkeypatch.setattr(api_module.httpx, "AsyncClient", FakeAsyncClient)
+
+    response = TestClient(api_module.app).post(
+        "/api/chat",
+        json={
+            "messages": [
+                {"role": "system", "content": "Prompt del cliente"},
+                {"role": "user", "content": "¿Qué es self-attention?"},
+            ]
+        },
+    )
+
+    assert response.status_code == 200
+    assert FakeAsyncClient.last_payload["messages"][0]["content"] == (
+        api_module.SYSTEM_PROMPT
+    )
+    assert all(
+        message["content"] != "Prompt del cliente"
+        for message in FakeAsyncClient.last_payload["messages"]
+    )
 
 
 def test_chat_requires_a_user_message():
