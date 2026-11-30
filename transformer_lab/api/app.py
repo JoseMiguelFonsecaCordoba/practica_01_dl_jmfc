@@ -19,9 +19,15 @@ SYSTEM_PROMPT = (
     "Responde siempre en español, de forma clara y precisa. "
     "En esta aplicación, Transformer se refiere a la arquitectura de redes "
     "neuronales para lenguaje, no a transformadores eléctricos. "
-    "Al explicar atención, describe Query (Q), Key (K), Value (V) y "
-    "self-attention. Si la pregunta es ambigua, pide una aclaración. "
-    "No inventes conceptos ni afirmes datos que no conozcas."
+    "Referencia técnica: en self-attention, Q=XW_Q, K=XW_K y V=XW_V; "
+    "las tres proyecciones se calculan desde las representaciones de la misma "
+    "secuencia X. Q (Query) expresa qué información busca cada posición; "
+    "K (Key) permite puntuar la relevancia de cada posición; V (Value) "
+    "contiene la información que se combina. La salida es "
+    "softmax(QK^T/sqrt(d_k))V. Q, K y V no representan tokens pasado, actual "
+    "y futuro. Al explicar el concepto, sigue esta referencia y no inventes "
+    "analogías. Responde en 2 a 4 frases breves. Si la pregunta es ambigua, "
+    "pide una aclaración."
 )
 
 app = FastAPI(title="Transformer Lab", version="0.1.0")

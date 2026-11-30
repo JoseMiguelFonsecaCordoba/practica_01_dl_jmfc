@@ -65,6 +65,8 @@ def test_chat_returns_model_response(monkeypatch):
         "role": "system",
         "content": api_module.SYSTEM_PROMPT,
     }
+    assert "Q=XW_Q, K=XW_K y V=XW_V" in api_module.SYSTEM_PROMPT
+    assert "softmax(QK^T/sqrt(d_k))V" in api_module.SYSTEM_PROMPT
 
 
 def test_chat_does_not_accept_client_system_prompt(monkeypatch):
