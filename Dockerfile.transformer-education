@@ -1,0 +1,15 @@
+FROM pytorch/pytorch:2.4.1-cuda12.1-cudnn9-runtime
+
+WORKDIR /workspace
+ENV PYTHONUNBUFFERED=1
+ENV PYTHONPATH=/workspace
+
+COPY transformer_lab/requirements.txt /tmp/requirements.txt
+COPY transformer_lab/requirements-education.txt /tmp/requirements-education.txt
+RUN pip install --no-cache-dir \
+    -r /tmp/requirements.txt \
+    -r /tmp/requirements-education.txt
+
+COPY transformer_lab /workspace/transformer_lab
+
+CMD ["python", "-m", "transformer_lab.examples.attention_demo"]

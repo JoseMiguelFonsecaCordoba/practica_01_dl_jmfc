@@ -37,3 +37,68 @@ de Docker/WSL.
 
 La primera descarga requiere conexión a Internet y almacena el modelo en
 `transformer_lab/model-cache/`, que está excluido de Git.
+
+## Ejecución completamente contenerizada
+
+Desde la raíz del repositorio, construir el contenedor didáctico:
+
+```bash
+docker compose -f docker-compose.transformer.yml build transformer-education
+```
+
+Ejecutar la demostración de atención Q/K/V:
+
+```bash
+docker compose -f docker-compose.transformer.yml run --rm transformer-education \
+  python -m transformer_lab.examples.attention_demo
+```
+
+Entrenar el mini-transformer educativo:
+
+```bash
+docker compose -f docker-compose.transformer.yml run --rm transformer-education \
+  python -m transformer_lab.examples.train_mini_transformer
+```
+
+Ejecutar las pruebas del módulo educativo dentro de Docker:
+
+```bash
+docker compose -f docker-compose.transformer.yml run --rm transformer-education \
+  pytest -q transformer_lab/tests
+```
+
+Construir la API y su interfaz:
+
+```bash
+docker compose -f docker-compose.transformer.yml build transformer-api
+```
+
+Iniciar Qwen mediante vLLM y la GUI/API:
+
+```bash
+docker compose -f docker-compose.transformer.yml up -d vllm transformer-api
+```
+
+La primera inicialización descargará la imagen de vLLM y los pesos de Qwen.
+Comprobar el estado del modelo:
+
+```bash
+docker compose -f docker-compose.transformer.yml logs -f vllm
+```
+
+Cuando vLLM indique que está listo, abrir `http://localhost:8080`. Verificar
+la conexión con:
+
+```bash
+curl http://localhost:8080/api/health
+```
+
+Finalizar los servicios:
+
+```bash
+docker compose -f docker-compose.transformer.yml down
+```
+
+No se ejecuta Python, se instalan dependencias ni se inicia un servidor
+directamente en el entorno virtual del host. Los ejercicios y servicios del
+proyecto se ejecutan dentro de contenedores.

@@ -1,0 +1,11 @@
+.git
+.venv
+venv
+**/__pycache__
+**/*.py[cod]
+transformer_lab/model-cache
+forecasting/data/*.csv
+forecasting/data/*.zip
+forecasting/artifacts/*.pt
+mlflow-data
+mlruns
