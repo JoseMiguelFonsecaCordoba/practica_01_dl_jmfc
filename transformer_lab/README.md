@@ -100,5 +100,6 @@ docker compose -f docker-compose.transformer.yml down
 ```
 
 No se ejecuta Python, se instalan dependencias ni se inicia un servidor
-directamente en el entorno virtual del host. Los ejercicios y servicios del
-proyecto se ejecutan dentro de contenedores.
+directamente en el entorno virtual del host. Los ejercicios educativos y la
+API/GUI se ejecutan dentro de contenedores. El mini-transformer se ejecuta en
+CPU por su tamaño reducido; vLLM reserva la GPU para servir Qwen.
