@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Tutor de inteligencia artificial y aprendizaje profundo de Transformer Lab.">
+  <title>Transformer Lab — Tutor de IA</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <a class="skip-link" href="#mensaje">Saltar al formulario de mensaje</a>
+  <a class="skip-link" href="#referencia">Saltar a la referencia verificada</a>
+
+  <header class="app-header">
+    <div class="app-header__inner">
+      <h1 class="app-title">Transformer Lab</h1>
+      <p class="app-subtitle">Tutor de inteligencia artificial y aprendizaje profundo</p>
+      <p id="health-status" class="status status-unknown" data-state="unknown" role="status" aria-live="polite">
+        Comprobando si vLLM está listo…
+      </p>
+    </div>
+  </header>
+
+  <main class="app-main" id="main">
+    <div class="layout">
+      <!-- Conversación con el modelo. Las respuestas del asistente NO se etiquetan ni se filtran como verificadas. -->
+      <section class="chat" aria-label="Conversación con el tutor">
+        <h2 class="sr-only">Conversación</h2>
+
+        <div
+          id="conversation"
+          class="conversation"
+          role="log"
+          aria-label="Mensajes de la conversación"
+          aria-live="polite"
+          aria-atomic="false"
+          aria-relevant="additions"
+          aria-busy="false"
+          tabindex="0">
+          <p id="empty-state" class="empty-state">
+            Aún no hay mensajes. Escribe una pregunta sobre transformers,
+            atención (Q, K, V), aprendizaje profundo o lo que quieras aprender.
+          </p>
+        </div>
+
+        <p id="typing" class="typing" role="status" hidden>
+          El asistente está pensando…
+        </p>
+
+        <div id="error" class="error" role="alert" hidden></div>
+
+        <form id="chat-form" class="composer" novalidate>
+          <label class="sr-only" for="mensaje">Tu mensaje</label>
+          <textarea
+            id="mensaje"
+            name="mensaje"
+            class="composer__input"
+            rows="3"
+            maxlength="8000"
+            required
+            aria-required="true"
+            aria-describedby="input-hint error"
+            placeholder="Escribe tu pregunta…"></textarea>
+          <p id="input-hint" class="hint">
+            Enter envía el mensaje; Shift+Enter inserta una nueva línea.
+          </p>
+          <div class="composer__actions">
+            <button type="submit" id="send-button" class="button button-primary">
+              Enviar
+            </button>
+            <button type="button" id="clear-button" class="button button-secondary">
+              Limpiar conversación
+            </button>
+          </div>
+        </form>
+      </section>
+
+      <!--
+        Panel fijo, claramente separado de la conversación.
+        Contenido estático y verificado; no forma parte de los mensajes del modelo.
+      -->
+      <aside class="reference" id="referencia" aria-labelledby="referencia-titulo">
+        <h2 id="referencia-titulo" class="reference__title">Referencia verificada: self-attention</h2>
+        <p class="reference__intro">
+          Resumen estático y verificado sobre self-attention. No forma parte de la conversación.
+        </p>
+
+        <ol class="reference__list">
+          <li>X representa las representaciones de los tokens.</li>
+          <li>Q = XW_Q, K = XW_K y V = XW_V; las tres proyecciones se calculan desde la misma secuencia.</li>
+          <li>Q expresa qué información busca una posición; K permite comparar relevancia; V contiene la información que se combina.</li>
+        </ol>
+
+        <p class="reference__label">Fórmula:</p>
+        <code class="formula">Attention(Q,K,V) = softmax(QK^T / sqrt(d_k)) V</code>
+
+        <ul class="reference__list reference__list--flat">
+          <li>El softmax normaliza los puntajes de cada consulta sobre las posiciones atendidas; d_k es la dimensión de Key.</li>
+          <li>En atención causal se bloquean las posiciones futuras.</li>
+        </ul>
+
+        <!-- Advertencia visible sobre las respuestas generadas por el modelo. -->
+        <p class="warning" role="note">
+          Las respuestas del asistente son generadas por un modelo y pueden contener errores; contrástalas con la referencia
+        </p>
+      </aside>
+    </div>
+  </main>
+
+  <footer class="app-footer">
+    <p>Interfaz nativa (HTML/CSS/JS) servida por FastAPI. El modelo se sirve mediante vLLM.</p>
+  </footer>
+
+  <noscript>
+    <p class="error">Esta interfaz necesita JavaScript activado para conversar con el tutor.</p>
+  </noscript>
+
+  <!-- Región sr-only para anuncios de accesibilidad. -->
+  <p id="status" class="sr-only" role="status" aria-live="polite"></p>
+
+  <script src="app.js" defer></script>
+</body>
+</html>
