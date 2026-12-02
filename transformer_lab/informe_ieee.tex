@@ -1,0 +1,446 @@
+\documentclass[conference]{IEEEtran}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[spanish,es-nodecimaldot]{babel}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{graphicx}
+\usepackage{hyperref}
+\usepackage{url}
+\usepackage{microtype}
+
+\hypersetup{
+    colorlinks=true,
+    linkcolor=blue,
+    citecolor=blue,
+    urlcolor=blue
+}
+
+\title{Implementación Educativa de Transformadores y Despliegue Local de un Asistente con vLLM}
+
+\author{
+\IEEEauthorblockN{Jose Miguel Fonseca Cordoba}
+\IEEEauthorblockA{
+Curso de Deep Learning\\
+2026
+}
+}
+
+\begin{document}
+
+\maketitle
+
+\begin{abstract}
+Este trabajo describe una práctica de aprendizaje profundo dedicada a los
+transformadores y a la inferencia local de un modelo de lenguaje. La solución
+se organizó en tres componentes complementarios: una demostración de atención
+escalada a partir de matrices Query, Key y Value; un mini-transformer causal
+implementado y entrenado en PyTorch sobre una secuencia didáctica pequeña; y
+un asistente conversacional basado en Qwen2.5-1.5B-Instruct-GPTQ-Int4 servido
+por vLLM. FastAPI proporciona una capa de aplicación que valida las
+solicitudes, aplica instrucciones de tutoría y comunica la interfaz web con
+el servidor de inferencia. La GUI, construida con HTML, CSS y JavaScript
+nativos mediante OpenCode, presenta el estado del servicio y permite
+conversar y limpiar el historial. Todos los componentes de ejecución de la
+práctica se encapsularon en Docker Compose. La inferencia se comprobó en una
+NVIDIA GeForce GTX 1650 Ti con 4 GB de VRAM. Los resultados confirman el
+funcionamiento integrado del servicio y de la interfaz, pero también muestran
+que un modelo pequeño puede producir explicaciones incompletas o imprecisas.
+Por ello, la práctica distingue entre verificar la operación del sistema y
+validar la exactitud conceptual de cada respuesta generada.
+\end{abstract}
+
+\begin{IEEEkeywords}
+transformadores, self-attention, Query, Key, Value, PyTorch, Qwen, vLLM,
+FastAPI, Docker, OpenCode.
+\end{IEEEkeywords}
+
+\section{Introducción}
+
+La arquitectura Transformer utiliza mecanismos de atención para relacionar
+distintas posiciones de una secuencia y ha dado lugar a modelos modernos de
+lenguaje. Para comprender su funcionamiento es útil estudiar tanto las
+operaciones fundamentales de atención como un modelo causal pequeño y un
+sistema de inferencia basado en un modelo preentrenado.
+
+El objetivo de esta práctica fue construir una demostración progresiva de
+estos conceptos y entregar un asistente conversacional local. El trabajo se
+divide en tres partes: (1) cálculo explícito de atención escalada, (2)
+entrenamiento de un mini-transformer causal con un vocabulario de juguete y
+(3) despliegue de un modelo instructivo cuantizado mediante vLLM, conectado a
+una interfaz web en español.
+
+Se mantuvieron separados el modelo educativo pequeño y el modelo conversacional
+preentrenado. El primero permite inspeccionar la atención y observar el
+aprendizaje en una tarea controlada; el segundo proporciona generación
+conversacional general. No se utilizó Ollama ni Streamlit. OpenCode se empleó
+como agente de desarrollo de la interfaz, no como servidor de inferencia.
+
+\section{Objetivos}
+
+\subsection{Objetivo general}
+
+Implementar y documentar una práctica reproducible sobre la atención y los
+transformadores, incluyendo un asistente conversacional local con interfaz
+gráfica y ejecución contenerizada.
+
+\subsection{Objetivos específicos}
+
+\begin{itemize}
+    \item Explicar y calcular la atención escalada mediante Q, K y V.
+    \item Implementar un mini-transformer causal para predicción del siguiente
+    token.
+    \item Entrenar y evaluar el ejemplo educativo en un contenedor.
+    \item Servir un modelo instructivo cuantizado mediante vLLM.
+    \item Exponer una API de aplicación con FastAPI.
+    \item Construir una GUI web accesible sin Streamlit ni dependencias de
+    construcción externas.
+    \item Verificar la comunicación entre interfaz, API y motor de inferencia.
+\end{itemize}
+
+\section{Fundamentos teóricos}
+
+\subsection{Proyecciones Query, Key y Value}
+
+Sea $X$ una matriz que contiene las representaciones de una secuencia. Las
+proyecciones aprendidas generan las matrices de consulta, clave y valor:
+
+\begin{align}
+Q &= XW_Q,\\
+K &= XW_K,\\
+V &= XW_V,
+\end{align}
+
+donde $W_Q$, $W_K$ y $W_V$ son matrices de parámetros entrenables. Las tres
+proyecciones parten de las representaciones de la misma secuencia en
+self-attention. No representan, respectivamente, los tokens actual, pasado y
+futuro.
+
+La consulta $Q$ expresa qué información busca una posición. Las claves $K$
+permiten medir la compatibilidad entre posiciones y los valores $V$ contienen
+la información que se combinará en la salida. Esta interpretación es
+conceptual: Q, K y V son representaciones vectoriales aprendidas, no etiquetas
+literales asignadas a palabras.
+
+\subsection{Atención escalada}
+
+Los productos entre consultas y claves producen puntajes de compatibilidad.
+Estos se escalan por la raíz cuadrada de la dimensión de las claves para
+controlar la magnitud de los valores antes del softmax. La atención escalada
+se define como:
+
+\begin{equation}
+\operatorname{Attention}(Q,K,V)
+=
+\operatorname{softmax}
+\left(
+\frac{QK^{\mathsf{T}}}{\sqrt{d_k}}
+\right)V,
+\label{eq:attention}
+\end{equation}
+
+donde $d_k$ es la dimensión de los vectores Key. El softmax se aplica a los
+puntajes de cada consulta; sus pesos determinan la combinación ponderada de
+los valores $V$.
+
+\subsection{Atención causal}
+
+En modelos autoregresivos, la predicción de un token no debe utilizar tokens
+futuros. Una máscara causal asigna atención nula a las posiciones posteriores
+a la posición actual. Así, cada posición puede utilizar el contexto anterior
+y a sí misma, pero no información futura.
+
+\section{Metodología e implementación}
+
+\subsection{Demostración numérica de Q, K y V}
+
+El primer componente utiliza una secuencia breve en español y una matriz
+pequeña de representaciones numéricas proporcionadas en el material de clase.
+Se calculan las proyecciones Q, K y V, los puntajes escalados, los pesos
+normalizados por softmax y la salida ponderada. Esta demostración permite
+observar directamente que cada fila de la matriz de pesos asigna una
+distribución de atención sobre las posiciones de la secuencia.
+
+El ejemplo es ilustrativo y no pretende aprender representaciones lingüísticas
+reales: sus valores y matrices de proyección se especifican para hacer visible
+el cálculo.
+
+\subsection{Mini-transformer educativo}
+
+El segundo componente implementa una arquitectura causal compacta en PyTorch.
+Incluye una capa de embeddings de tokens, embeddings posicionales, atención
+multi-cabeza, conexiones residuales, normalización por capa y una red
+feed-forward. Una proyección final produce logits sobre el vocabulario.
+
+Para validar el flujo de entrenamiento se empleó un vocabulario de cuatro
+palabras y una única secuencia didáctica: ``el gato come pescado''. El modelo
+recibe los tokens iniciales y aprende a predecir el token siguiente. Se
+utilizó la pérdida de entropía cruzada y el optimizador Adam.
+
+La pérdida registrada disminuyó de aproximadamente 1.5889 al inicio a 0.0004
+al final de 200 épocas. Tras el entrenamiento, la entrada ``el gato come''
+produjo ``pescado'' como siguiente token. Este resultado demuestra que el
+modelo puede memorizar y completar la secuencia de juguete; no constituye una
+medida de generalización ni evidencia de que el modelo comprenda lenguaje
+natural.
+
+\subsection{Modelo conversacional}
+
+El tercer componente utiliza Qwen2.5-1.5B-Instruct-GPTQ-Int4, un modelo
+preentrenado e instructivo con pesos cuantizados a cuatro bits. Los pesos se
+descargan desde Hugging Face y se sirven localmente mediante la imagen oficial
+de vLLM compatible con la API de OpenAI.
+
+El modelo no se entrenó desde cero como parte de esta práctica. La cuantización
+reduce el espacio requerido por los pesos y facilita su ejecución en la GPU
+disponible. La configuración limita la longitud máxima del contexto a 1024
+tokens, la concurrencia a una secuencia y la utilización solicitada de memoria
+de GPU. Estos límites se eligieron para una tarjeta con 4 GB de VRAM y no
+implican que cualquier modelo o tamaño de contexto pueda ejecutarse en ese
+hardware.
+
+Durante la carga, vLLM informó que los pesos ocupaban aproximadamente 1.07 GiB
+en disco y alrededor de 1.1 GiB de memoria GPU. La inicialización completó y el
+servidor expuso el endpoint de salud y la ruta de chat. En la GTX 1650 Ti,
+algunas optimizaciones de atención no estaban disponibles; vLLM seleccionó un
+backend alternativo. Estas advertencias no impidieron iniciar el servidor.
+
+\subsection{API de aplicación}
+
+FastAPI proporciona una capa intermedia entre el navegador y vLLM. Esta capa:
+
+\begin{itemize}
+    \item expone \texttt{GET /api/health} para comprobar la disponibilidad de
+    vLLM;
+    \item expone \texttt{POST /api/chat} para enviar mensajes al modelo;
+    \item valida el número y contenido de mensajes y limita la generación;
+    \item añade una instrucción fija de tutoría en español, centrada en
+    inteligencia artificial y con una referencia explícita a Q, K, V y a la
+    ecuación de atención;
+    \item traduce errores de conexión o respuestas inesperadas en respuestas
+    HTTP explícitas.
+\end{itemize}
+
+La API no garantiza que el modelo siga siempre la instrucción ni que todas sus
+respuestas sean correctas. La instrucción fija pretende reducir ambigüedades,
+pero no sustituye la evaluación de contenido generado.
+
+\subsection{Interfaz gráfica}
+
+La interfaz web se implementó con HTML, CSS y JavaScript nativos y se sirve
+desde el propio contenedor de FastAPI. OpenCode se utilizó como agente de
+desarrollo para crear los archivos de interfaz; no es una dependencia de
+ejecución y no participa en la generación de respuestas del chatbot.
+
+La GUI presenta el estado de conexión y el modelo activo, permite enviar
+preguntas y mostrar respuestas, conserva el historial durante la sesión del
+navegador y ofrece una acción para limpiar la conversación. La interfaz se
+comunica únicamente con las rutas relativas de la API. No conecta el navegador
+directamente al puerto de vLLM.
+
+\subsection{Contenedores y flujo de ejecución}
+
+Docker Compose organiza tres responsabilidades:
+
+\begin{enumerate}
+    \item \texttt{transformer-education}: ejemplos de atención, mini-transformer
+    y pruebas; se ejecuta en CPU por su tamaño reducido.
+    \item \texttt{vllm}: servidor de inferencia Qwen, con acceso a la GPU NVIDIA.
+    \item \texttt{transformer-api}: backend FastAPI y archivos estáticos de la
+    GUI.
+\end{enumerate}
+
+El flujo de una solicitud conversacional es:
+
+\begin{center}
+\fbox{\parbox{0.88\columnwidth}{
+Navegador (GUI) $\rightarrow$ FastAPI
+(\texttt{POST /api/chat}) $\rightarrow$ vLLM
+(\texttt{/v1/chat/completions}) $\rightarrow$ Qwen
+$\rightarrow$ FastAPI $\rightarrow$ navegador
+}}
+\end{center}
+
+El puerto 8080 expone la interfaz y la API de aplicación. El puerto 8000 expone
+el servidor de vLLM para pruebas y comunicación de red local. Los pesos
+descargados se conservan en una caché persistente del host y no se incorporan
+al repositorio.
+
+\section{Entorno experimental}
+
+La infraestructura y las versiones observadas durante las pruebas se resumen
+en la Tabla~\ref{tab:entorno}.
+
+\begin{table}[ht]
+\centering
+\caption{Entorno y componentes principales.}
+\label{tab:entorno}
+\begin{tabular}{p{0.43\columnwidth}p{0.48\columnwidth}}
+\toprule
+Componente & Configuración \\
+\midrule
+GPU & NVIDIA GeForce GTX 1650 Ti, 4 GB \\
+Driver observado & NVIDIA 580.97 \\
+Motor de inferencia & vLLM, imagen v0.34.0 \\
+Modelo conversacional & Qwen2.5-1.5B-Instruct-GPTQ-Int4 \\
+Longitud de contexto configurada & 1024 tokens \\
+Solicitudes concurrentes configuradas & 1 secuencia \\
+API de aplicación & FastAPI y Uvicorn \\
+Interfaz & HTML, CSS y JavaScript nativos \\
+Orquestación & Docker Compose \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Se comprobó CUDA tanto en el entorno WSL como desde un contenedor Docker. La
+prueba del contenedor confirmó que Docker podía detectar la GTX 1650 Ti.
+
+\section{Validación y resultados}
+
+\subsection{Cálculo de atención y mini-transformer}
+
+La demostración Q/K/V produjo matrices de pesos y salidas con las dimensiones
+esperadas. En el mini-transformer, la máscara causal asignó peso nulo a
+posiciones futuras. Las pruebas verificaron las dimensiones de salida, la
+distribución de atención y el rechazo de secuencias superiores a la longitud
+posicional configurada.
+
+Los ejemplos y las pruebas se ejecutaron desde el contenedor educativo. En
+esa ejecución se aprobaron nueve pruebas. Posteriormente se amplió la prueba
+de la API para comprobar el uso de la instrucción fija de self-attention; las
+cuatro pruebas específicas de API también finalizaron correctamente. Estas
+ejecuciones se reportan por separado y no se presentan como una única corrida
+conjunta.
+
+\subsection{Servicio y comunicación con el modelo}
+
+El endpoint \texttt{/health} de vLLM respondió con HTTP 200. La ruta
+\texttt{/api/health} de FastAPI confirmó el estado operativo y el identificador
+del modelo Qwen. Una solicitud a \texttt{/api/chat} fue procesada y devolvió
+contenido generado por el modelo.
+
+Tras incorporar al prompt del sistema la definición de Q, K y V y la ecuación
+de atención, una respuesta de prueba describió que las tres representaciones
+se proyectan desde la misma secuencia y presentó la forma de la ecuación
+escalada. Esta respuesta constituye una comprobación cualitativa de una
+solicitud concreta, no una evaluación formal de exactitud ni una garantía de
+corrección para todas las preguntas.
+
+\subsection{Interfaz}
+
+La GUI se abrió en el navegador mediante el puerto 8080, mostró el estado
+``vLLM listo'' y el nombre del modelo, envió una pregunta y presentó la
+respuesta del servidor. También se verificó la operación de limpieza de la
+conversación. Durante pruebas previas, el mismo modelo produjo explicaciones
+imprecisas de self-attention. Este comportamiento confirma que la conectividad
+y la calidad semántica son propiedades distintas y deben evaluarse por
+separado.
+
+\section{Discusión}
+
+La práctica implementa una progresión desde operaciones matriciales visibles
+hacia un modelo causal entrenable y, finalmente, un sistema conversacional
+desplegado. La separación entre estos componentes es importante: el ejemplo de
+cuatro palabras permite inspeccionar la arquitectura, mientras que Qwen aporta
+generación conversacional pero utiliza pesos preentrenados y no puede
+considerarse un modelo entrenado en el experimento.
+
+La GTX 1650 Ti permitió ejecutar Docker con acceso CUDA y servir el modelo
+cuantizado. La cuantización GPTQ a cuatro bits, el contexto acotado y la
+concurrencia unitaria hacen viable la configuración observada, aunque la
+memoria disponible limita el tamaño de modelo, el contexto y la carga
+simultánea.
+
+El asistente de 1.5 mil millones de parámetros no siempre produjo explicaciones
+conceptuales correctas. Una instrucción de sistema explícita mejoró una
+respuesta de prueba, pero los resultados anteriores demuestran que los modelos
+pequeños pueden inventar analogías, confundir definiciones o truncar
+respuestas. Por ello, un asistente generativo debe presentarse como una
+herramienta de apoyo y no como autoridad infalible.
+
+\section{Limitaciones}
+
+\begin{itemize}
+    \item El mini-transformer se entrena con una única secuencia y un
+    vocabulario de cuatro palabras; memorizarla no demuestra generalización.
+    \item No se realizó un benchmark cuantitativo de calidad lingüística ni
+    una evaluación sistemática de exactitud factual del Qwen.
+    \item El modelo instructivo es preentrenado y cuantizado; la práctica no
+    entrena un LLM desde cero.
+    \item La memoria de 4 GB restringe el tamaño del modelo, el contexto y la
+    concurrencia.
+    \item Las respuestas del modelo pueden ser incompletas, incorrectas o
+    sensibles a la formulación de la pregunta.
+    \item La caché de pesos es local; una instalación limpia requiere
+    conectividad para descargar la imagen y el modelo, salvo que se disponga
+    de una copia local.
+\end{itemize}
+
+\section{Conclusiones}
+
+Se desarrolló una práctica integral sobre transformadores que combina una
+demostración numérica de atención escalada, un mini-transformer causal
+implementado en PyTorch y un asistente local con Qwen servido mediante vLLM.
+FastAPI conecta el modelo con una GUI web propia, y Docker Compose permite
+ejecutar los ejemplos y servicios en contenedores.
+
+La infraestructura se validó en una GTX 1650 Ti de 4 GB. Los contenedores
+educativos ejecutaron los ejemplos y las pruebas; vLLM cargó el modelo GPTQ
+cuantizado, respondió a las comprobaciones de salud y procesó solicitudes de
+chat. La interfaz mostró el estado del servicio, envió mensajes y permitió
+limpiar el historial.
+
+La práctica también mostró una limitación esencial de los modelos pequeños:
+la disponibilidad del servicio no implica que cada respuesta sea correcta.
+La atención debe explicarse mediante las proyecciones aprendidas y la
+combinación ponderada de valores descrita en la ecuación
+\eqref{eq:attention}. La calidad del contenido requiere validación
+independiente.
+
+\begin{thebibliography}{00}
+
+\bibitem{vaswani}
+A. Vaswani et al., ``Attention Is All You Need,'' in
+\textit{Advances in Neural Information Processing Systems}, vol. 30, 2017.
+
+\bibitem{pytorch}
+A. Paszke et al., ``PyTorch: An Imperative Style, High-Performance Deep
+Learning Library,'' in \textit{Advances in Neural Information Processing
+Systems}, vol. 32, 2019.
+
+\bibitem{qwen}
+Qwen Team, ``Qwen2.5: A Party of Foundation Models,'' 2024. [Online].
+Available: \url{https://qwenlm.github.io/blog/qwen2.5/}
+
+\bibitem{qwenmodel}
+Qwen Team, ``Qwen2.5-1.5B-Instruct-GPTQ-Int4,'' Hugging Face model
+repository. [Online]. Available:
+\url{https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct-GPTQ-Int4}
+
+\bibitem{vllm}
+W. Kwon et al., ``Efficient Memory Management for Large Language Model
+Serving with PagedAttention,'' in \textit{Proceedings of the ACM SIGOPS
+29th Symposium on Operating Systems Principles}, 2023.
+
+\bibitem{vllmdocs}
+vLLM Project, ``vLLM Documentation: GPU and Docker Deployment.''
+[Online]. Available: \url{https://docs.vllm.ai/}
+
+\bibitem{fastapi}
+S. Ramirez, ``FastAPI Documentation.'' [Online].
+Available: \url{https://fastapi.tiangolo.com/}
+
+\bibitem{docker}
+Docker, ``Docker Compose Documentation.'' [Online].
+Available: \url{https://docs.docker.com/compose/}
+
+\bibitem{opencode}
+OpenCode, ``OpenCode Documentation.'' [Online].
+Available: \url{https://opencode.ai/docs/}
+
+\end{thebibliography}
+
+\end{document}

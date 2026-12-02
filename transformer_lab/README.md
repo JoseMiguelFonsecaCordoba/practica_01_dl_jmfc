@@ -14,6 +14,10 @@ de objetos existentes en el repositorio.
 - `api/app.py`: API que comunica la GUI con el servidor OpenAI-compatible de
   vLLM.
 - `gui/`: interfaz web que se generará usando OpenCode.
+- `informe_ieee.tex`: informe técnico en formato IEEE, listo para Overleaf.
+
+Para preparar la entrega escrita, copia `informe_ieee.tex` en el archivo
+`main.tex` de un proyecto vacío de Overleaf y compílalo con pdfLaTeX.
 
 OpenCode se usa como agente de desarrollo de la GUI. No forma parte de la
 arquitectura de inferencia. La aplicación final utiliza HTML/CSS/JavaScript
